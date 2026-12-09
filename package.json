@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "esbuild scripts/check.ts --bundle --format=esm --platform=node --outfile=scripts/_check.mjs && node scripts/_check.mjs",
-    "icons": "node scripts/icons.mjs"
+    "icons": "python scripts/make-logo.py docs/brand-sheet.jpg"
   },
   "dependencies": {
     "fflate": "^0.8.2",

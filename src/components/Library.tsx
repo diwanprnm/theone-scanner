@@ -86,8 +86,10 @@ export default function Library({ activeId, onOpen }: Props) {
       <CropMarks bottom="bottom-[62px]" />
 
       <header className="px-5 pt-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="display text-[30px]">Theonescan</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1>
+            <img src="/logo.png" alt="TheOneScan" className="block h-auto w-[183px]" />
+          </h1>
           <nav className="flex items-center gap-3">
             <button onClick={onBackup} className="link-action inline-flex items-center gap-1">
               <Icon name="backup" size={11} />

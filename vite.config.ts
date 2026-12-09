@@ -12,8 +12,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Theonescan',
-        short_name: 'Theonescan',
+        name: 'TheOneScan',
+        short_name: 'TheOneScan',
         description: 'Pemindai dokumen: kamera, potong, filter, ekspor PDF/JPEG/PNG.',
         lang: 'id',
         display: 'standalone',
