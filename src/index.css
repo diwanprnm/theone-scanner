@@ -57,9 +57,8 @@ button:disabled { cursor: not-allowed; }
     @apply flex w-full items-center justify-center border border-ink py-3 font-display text-[13px] font-semibold uppercase text-ink active:bg-plate disabled:opacity-40;
   }
   /* Tertiary: underlined text. The only shape left for a third choice.
-     Real padding, not an invisible overlay: the row grows to a finger height and
-     the hit area cannot spill onto the canvas or the action bar below. */
+     min-h-11 is the tap target; the rule still reads as a small text link. */
   .link-action {
-    @apply inline-flex items-center py-2 text-[11px] uppercase text-ink-2 underline decoration-1 underline-offset-[3px] active:text-ink disabled:opacity-40;
+    @apply inline-flex min-h-11 items-center px-1 text-[11px] uppercase text-ink-2 underline decoration-1 underline-offset-[3px] active:text-ink disabled:opacity-40;
   }
 }

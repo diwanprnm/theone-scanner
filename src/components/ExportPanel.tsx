@@ -84,10 +84,10 @@ export default function ExportPanel({ pages, suggested, onRename, onClose }: Pro
         </div>
         <div className="h-0.5 bg-ink" />
 
-        {/* The export parameters are readouts, not a list of labels. */}
+        {/* Readouts, not a list of labels. No internal constants: the user cannot change them. */}
         <div className="grid grid-cols-3 px-5 py-3">
           <Readout value="A4" label="Ukuran" />
-          <Readout value="0,92" label="Kualitas" className="border-l border-hair pl-3.5" />
+          <Readout value={String(pages.length).padStart(2, '0')} label="Halaman" className="border-l border-hair pl-3.5" />
           <Readout value={est} label="Perkiraan" className="border-l border-hair pl-3.5" />
         </div>
         <div className="h-0.5 bg-ink" />
@@ -133,7 +133,7 @@ export default function ExportPanel({ pages, suggested, onRename, onClose }: Pro
 
           <dl className="mt-3 text-[11px]">
             <Row label="Orientasi" value="Mengikuti halaman" />
-            <Row label="Halaman" value={`Semua (${String(pages.length).padStart(2, '0')})`} mono />
+            <Row label="Format" value={format.toUpperCase()} mono />
           </dl>
 
           {err && <p className="mt-3 text-[12px] text-ink">{err}</p>}
@@ -147,7 +147,7 @@ export default function ExportPanel({ pages, suggested, onRename, onClose }: Pro
           {shareable && (
             <button disabled={busy} onClick={() => run('share')} className="bar-outline gap-2">
               <Icon name="share" size={13} />
-              Bagikan ke WhatsApp
+              Bagikan
             </button>
           )}
         </div>

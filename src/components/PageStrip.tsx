@@ -73,7 +73,7 @@ export default function PageStrip({ pages, activeId, onSelect, onMove, onDelete,
             aria-label="Geser kiri"
             disabled={activeIndex === 0}
             onClick={() => onMove(activeIndex, activeIndex - 1)}
-            className="inline-flex items-center gap-1 text-[11px] uppercase text-ink-2 active:text-ink disabled:opacity-30"
+            className="inline-flex min-h-11 items-center gap-1 text-[11px] uppercase text-ink-2 active:text-ink disabled:opacity-30"
           >
             <Icon name="left" size={12} />
             Geser
@@ -82,7 +82,7 @@ export default function PageStrip({ pages, activeId, onSelect, onMove, onDelete,
             aria-label="Geser kanan"
             disabled={activeIndex === pages.length - 1}
             onClick={() => onMove(activeIndex, activeIndex + 1)}
-            className="inline-flex items-center gap-1 text-[11px] uppercase text-ink-2 active:text-ink disabled:opacity-30"
+            className="inline-flex min-h-11 items-center gap-1 text-[11px] uppercase text-ink-2 active:text-ink disabled:opacity-30"
           >
             Geser
             <Icon name="right" size={12} />

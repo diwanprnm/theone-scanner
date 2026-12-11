@@ -16,11 +16,10 @@ interface Props {
   page: Halaman
   onChange: (patch: Partial<Halaman>) => void
   onCrop: () => void
-  onDelete: () => void
 }
 
 /** Full-page preview with the per-halaman Filter and rotation controls. */
-export default function PageView({ page, onChange, onCrop, onDelete }: Props) {
+export default function PageView({ page, onChange, onCrop }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [busy, setBusy] = useState(true)
   const [px, setPx] = useState<{ w: number; h: number } | null>(null)
@@ -64,7 +63,7 @@ export default function PageView({ page, onChange, onCrop, onDelete }: Props) {
                 key={f.key}
                 onClick={() => onChange({ filter: f.key })}
                 aria-pressed={page.filter === f.key}
-                className={`display shrink-0 border-b-2 pb-1 text-[13px] ${
+                className={`display inline-flex min-h-11 shrink-0 items-center border-b-2 pb-1 text-[13px] ${
                   page.filter === f.key ? 'border-ink text-ink' : 'border-transparent text-ink-2'
                 }`}
               >
@@ -75,25 +74,22 @@ export default function PageView({ page, onChange, onCrop, onDelete }: Props) {
           <button
             onClick={() => onChange({ rotation: (page.rotation + 90) % 360 })}
             aria-label="Putar 90 derajat"
-            className="flex shrink-0 items-center gap-1.5 text-[11px] uppercase text-ink active:text-ink-2"
+            className="flex min-h-11 shrink-0 items-center gap-1.5 text-[11px] uppercase text-ink active:text-ink-2"
           >
             <Icon name="rotate" size={13} />
             Putar 90°
           </button>
         </div>
 
-        {/* Two choices stay here; the third drops to a text link so no row of three outlines appears. */}
+        {/* Two choices stay here; the third drops to a text link so no row of three outlines appears.
+            Hapus lives once, in the page strip next to Geser. */}
         <div className="flex items-center justify-between border-t border-hair px-4 py-1.5">
           <button
             onClick={() => onChange({ crop: fullQuad(page.size) })}
-            className="link-action inline-flex items-center gap-1 text-[11px]"
+            className="link-action gap-1"
           >
             <Icon name="reset" size={11} />
             Reset potong
-          </button>
-          <button onClick={onDelete} className="link-action inline-flex items-center gap-1 text-[11px]">
-            <Icon name="trash" size={11} />
-            Hapus
           </button>
         </div>
 

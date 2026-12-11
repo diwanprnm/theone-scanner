@@ -231,7 +231,7 @@ export default function Editor({ id, onBack }: Props) {
                 <button
                   onClick={startRename}
                   aria-label={`Ubah nama ${doc.name}`}
-                  className="shrink-0 p-1 text-ink-2 active:text-ink"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center text-ink-2 active:text-ink"
                 >
                   <Icon name="pencil" size={13} />
                 </button>
@@ -245,7 +245,7 @@ export default function Editor({ id, onBack }: Props) {
           <button
             disabled={pages.length === 0}
             onClick={() => setMode('export')}
-            className="display inline-flex shrink-0 items-center gap-1.5 border border-ink px-2.5 py-1.5 text-[12px] text-ink active:bg-plate disabled:opacity-40"
+            className="display inline-flex min-h-11 shrink-0 items-center gap-1.5 border border-ink px-2.5 py-1.5 text-[12px] text-ink active:bg-plate disabled:opacity-40"
           >
             <Icon name="export" size={12} />
             Ekspor
@@ -274,12 +274,7 @@ export default function Editor({ id, onBack }: Props) {
       )}
 
       {active ? (
-        <PageView
-          page={active}
-          onChange={(patch) => void updatePage(patch)}
-          onCrop={() => setMode('crop')}
-          onDelete={() => void remove(active.id)}
-        />
+        <PageView page={active} onChange={(patch) => void updatePage(patch)} onCrop={() => setMode('crop')} />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-5">
           <p className="text-[13px] text-ink-2">Dokumen ini belum punya halaman.</p>

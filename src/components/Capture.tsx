@@ -108,7 +108,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
       <header className="shrink-0 px-4 pb-2 pt-4">
         <div className="flex items-start justify-between gap-3">
           <button onClick={onCancel} className="link-action shrink-0">
-            Tutup
+            Kembali
           </button>
           <div className="text-center">
             <div className="display text-[15px]">Halaman baru</div>
@@ -167,7 +167,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
         <div className="flex items-center justify-around px-4 py-3">
           <button
             onClick={() => uploadRef.current?.click()}
-            className="flex w-20 flex-col items-center gap-1.5 text-[10px] uppercase text-ink active:text-ink-2"
+            className="flex min-h-11 w-20 flex-col items-center justify-center gap-1.5 text-[10px] uppercase text-ink active:text-ink-2"
           >
             <Icon name="upload" size={20} />
             Unggah
@@ -185,7 +185,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
 
           <button
             onClick={() => osCamRef.current?.click()}
-            className="flex w-20 flex-col items-center gap-1.5 text-[10px] uppercase text-ink active:text-ink-2"
+            className="flex min-h-11 w-20 flex-col items-center justify-center gap-1.5 text-[10px] uppercase text-ink active:text-ink-2"
           >
             <Icon name="camera" size={20} />
             Kamera HP

@@ -161,11 +161,17 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
     }
   }
 
+  // Cancel after dragging should not silently throw the work away.
+  const cancel = () => {
+    const moved = quad.some((q, i) => q.x !== page.crop[i].x || q.y !== page.crop[i].y)
+    if (!moved || confirm('Buang perubahan potongan?')) onCancel()
+  }
+
   return (
     <div className="flex h-full flex-col">
       <header className="shrink-0 px-4 pb-2 pt-4">
         <div className="flex items-start justify-between gap-3">
-          <button onClick={onCancel} className="link-action shrink-0">
+          <button onClick={cancel} className="link-action shrink-0">
             Batal
           </button>
           <div className="text-center">
@@ -178,7 +184,7 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
             <button
               disabled={bad}
               onClick={() => onSave(quad)}
-              className="display inline-flex items-center gap-1.5 bg-ink px-3 py-1.5 text-[12px] text-paper active:opacity-80 disabled:opacity-40"
+              className="display inline-flex min-h-11 items-center gap-1.5 bg-ink px-3 py-1.5 text-[12px] text-paper active:opacity-80 disabled:opacity-40"
             >
               <Icon name="save" size={12} />
               Simpan
@@ -215,7 +221,7 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
         <div className="flex items-center gap-4">
           <button
             onClick={autoDetect}
-            className="link-action inline-flex items-center gap-1 text-[11px]"
+            className="link-action gap-1"
           >
             <Icon name="crop" size={11} />
             Otomatis
@@ -225,7 +231,7 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
               setQuad(fullQuad(page.size))
               setNote(null)
             }}
-            className="link-action inline-flex items-center gap-1 text-[11px]"
+            className="link-action gap-1"
           >
             <Icon name="reset" size={11} />
             Reset

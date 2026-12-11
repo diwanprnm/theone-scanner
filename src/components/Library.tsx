@@ -14,7 +14,7 @@ interface Props {
 }
 
 export default function Library({ activeId, onOpen }: Props) {
-  const [docs, setDocs] = useState<Dokumen[]>([])
+  const [docs, setDocs] = useState<Dokumen[] | null>(null)
   const [quota, setQuota] = useState<{ used: number; quota: number } | null>(null)
   const [msg, setMsg] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -99,13 +99,13 @@ export default function Library({ activeId, onOpen }: Props) {
             <img src="/logo.png" alt="TheOneScan" className="block h-auto w-[183px]" />
           </h1>
           <nav className="flex items-center gap-3">
-            <button onClick={onBackup} className="link-action inline-flex items-center gap-1">
+            <button onClick={onBackup} className="link-action gap-1">
               <Icon name="backup" size={11} />
               Backup
             </button>
             <button
               onClick={() => importRef.current?.click()}
-              className="link-action inline-flex items-center gap-1"
+              className="link-action gap-1"
             >
               <Icon name="import" size={11} />
               Impor
@@ -127,15 +127,15 @@ export default function Library({ activeId, onOpen }: Props) {
       <div className="mt-4 h-0.5 bg-ink" />
 
       <div className="grid grid-cols-3 px-5 py-3">
-        <Readout value={String(docs.length).padStart(2, '0')} label="Dokumen" />
+        <Readout value={docs ? String(docs.length).padStart(2, '0') : '—'} label="Dokumen" />
         <Readout
           value={quota ? size(quota.used) : '—'}
           label="Terpakai"
           className="border-l border-hair pl-3.5"
         />
         <Readout
-          value={quota && quota.quota > 0 ? size(quota.quota) : '—'}
-          label="Kuota"
+          value={quota && quota.quota > 0 ? size(quota.quota - quota.used) : '—'}
+          label="Sisa"
           className="border-l border-hair pl-3.5"
         />
       </div>
@@ -151,7 +151,9 @@ export default function Library({ activeId, onOpen }: Props) {
       )}
 
       <main className="min-h-0 flex-1 overflow-y-auto">
-        {docs.length === 0 ? (
+        {docs === null ? (
+          <p className="px-5 py-16 text-center text-[13px] text-ink-2">Memuat…</p>
+        ) : docs.length === 0 ? (
           <p className="px-5 py-16 text-center text-[13px] text-ink-2">
             Belum ada dokumen. Mulai dari Scan baru.
           </p>
