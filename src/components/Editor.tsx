@@ -117,7 +117,10 @@ export default function Editor({ id, onBack }: Props) {
 
   const remove = async (pageId: string) => {
     if (!doc) return
-    if (!confirm('Hapus halaman ini?')) return
+    // The last Halaman takes its Dokumen with it; say so before it happens.
+    const last = pages.length === 1
+    const ask = last ? 'Hapus halaman terakhir? Dokumen ini ikut terhapus.' : 'Hapus halaman ini?'
+    if (!confirm(ask)) return
     const next = pages.filter((p) => p.id !== pageId)
     await deletePage(pageId)
     dropBitmap(pageId)

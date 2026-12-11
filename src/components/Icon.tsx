@@ -23,6 +23,7 @@ type Name =
   | 'close'
   | 'camera'
   | 'pencil'
+  | 'more'
 
 const PATHS: Record<Name, React.ReactNode> = {
   // A sheet behind a viewfinder corner: scan.
@@ -120,6 +121,13 @@ const PATHS: Record<Name, React.ReactNode> = {
     <>
       <path d="M3 21l1.5-5L16 4.5 19.5 8 8 19.5 3 21z" />
       <path d="M14 6.5l3.5 3.5" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
 }

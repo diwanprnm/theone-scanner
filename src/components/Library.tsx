@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { getPage, listDocs, putDoc, storageEstimate } from '../lib/db'
+import { deleteDoc, getPage, listDocs, putDoc, storageEstimate } from '../lib/db'
 import { renderThumb } from '../lib/render'
 import { createBackup, importBackup } from '../lib/backup'
 import { download } from '../lib/export'
@@ -71,6 +71,14 @@ export default function Library({ activeId, onOpen }: Props) {
       longPressed.current = true
       setMenu(d)
     }, 450)
+  }
+
+  const removeDoc = async (d: Dokumen) => {
+    setMenu(null)
+    if (!confirm(`Hapus dokumen "${d.name}" beserta semua halamannya?`)) return
+    await deleteDoc(d.id)
+    setMsg(`Dihapus: ${d.name}`)
+    refresh()
   }
 
   const commitRename = async (d: Dokumen) => {
@@ -217,6 +225,13 @@ export default function Library({ activeId, onOpen }: Props) {
                         </span>
                       </span>
                     </button>
+                    <button
+                      onClick={() => setMenu(d)}
+                      aria-label={`Opsi ${d.name}`}
+                      className="flex h-11 w-11 shrink-0 items-center justify-center -mr-3 text-ink-2 active:text-ink"
+                    >
+                      <Icon name="more" size={14} />
+                    </button>
                   </div>
                 )}
               </li>
@@ -230,7 +245,7 @@ export default function Library({ activeId, onOpen }: Props) {
         Scan baru
       </button>
 
-      {/* Long press on a row: the only place rename lives without a visible button. */}
+      {/* Row menu: the ⋯ button, a long press, or right click. Holds rename and delete. */}
       {menu && (
         <div className="fixed inset-0 z-30 flex items-end bg-ink/45" onClick={() => setMenu(null)}>
           <div
@@ -244,7 +259,7 @@ export default function Library({ activeId, onOpen }: Props) {
               </button>
             </div>
             <div className="h-0.5 bg-ink" />
-            <div className="mt-4 px-5">
+            <div className="mt-4 space-y-2 px-5">
               <button
                 onClick={() => {
                   startRename(menu)
@@ -254,6 +269,10 @@ export default function Library({ activeId, onOpen }: Props) {
               >
                 <Icon name="pencil" size={15} />
                 Ubah nama
+              </button>
+              <button onClick={() => void removeDoc(menu)} className="bar-outline gap-2">
+                <Icon name="trash" size={13} />
+                Hapus dokumen
               </button>
             </div>
           </div>

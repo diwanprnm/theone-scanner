@@ -6,6 +6,10 @@ scripts/_check.mjs
 .DS_Store
 *.local
 
+# QA screenshots from scripts/qa-*.mjs — regenerable artifacts, not source.
+qa/*.png
+qa/*.jpg
+
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 graft/
 .claude/
