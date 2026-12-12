@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>Model bench</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 16px; font: 15px/1.5 ui-sans-serif, system-ui, sans-serif;
+         max-width: 640px; }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  .note { color: #667085; font-size: 13px; margin-bottom: 16px; }
+  input[type=file] { width: 100%; margin: 10px 0; }
+  button { font: inherit; padding: 9px 16px; border-radius: 8px; border: 1px solid #ccc;
+           background: #f4f4f4; }
+  button:disabled { opacity: .5; }
+  table { border-collapse: collapse; margin-top: 14px; width: 100%; }
+  td, th { padding: 6px 8px; border-bottom: 1px solid #e4e7ec; text-align: left; }
+  th { font-weight: 600; font-size: 13px; }
+  .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ok { color: #067647; } .bad { color: #b42318; }
+  canvas { width: 100%; margin-top: 14px; border-radius: 8px; background: #000; }
+  pre { white-space: pre-wrap; font-size: 12px; color: #b42318; }
+</style>
+</head>
+<body>
+<h1>Model bench — inferensi di HP</h1>
+<p class="note">Muat <code>models/model.onnx</code>, jalankan 3× lalu 10×, dan tampilkan
+median. Butuh foto supaya rezim memorinya realistis; kalau tidak ada, dipakai tensor acak.</p>
+
+<input type="file" accept="image/*" id="pick" />
+<button id="run" disabled>Jalankan</button>
+<canvas id="view"></canvas>
+<table id="out"></table>
+<pre id="err"></pre>
+
+<script type="module">
+const W = 384, H = 512
+const MEAN = [0.485, 0.456, 0.406]
+const STD  = [0.229, 0.224, 0.225]
+// Versi dikunci: ort memuat file .wasm dari CDN yang sama, dan versi ort harus
+// cocok dengan .wasm-nya. Tanpa kunci, rilis baru bisa mematahkan halaman ini.
+const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs'
+
+const loadOrt = async () => {
+  const ort = await import(ORT)
+  ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/'
+  ort.env.wasm.numThreads = 1
+  return ort
+}
+
+const $ = (id) => document.getElementById(id)
+const err = $('err'), out = $('out'), run = $('run'), pick = $('pick')
+
+function row(k, v, cls = '') {
+  const tr = document.createElement('tr')
+  tr.innerHTML = `<th>${k}</th><td class="big ${cls}">${v}</td>`
+  out.appendChild(tr)
+}
+const fail = (m) => { err.textContent += m + '\n' }
+const ms = (t) => Math.round(t * 10) / 10
+
+let session = null, pixels = null
+
+async function boot() {
+  try {
+    const ort = await loadOrt()
+    const t0 = performance.now()
+    session = await ort.InferenceSession.create('/models/model.onnx', {
+      executionProviders: ['webgpu', 'wasm'],
+    })
+    row('provider', session.executionProviders?.join(', ') ?? 'webgpu/wasm')
+    row('muat model', ms(performance.now() - t0) + ' ms')
+    run.disabled = false
+  } catch (e) {
+    fail('Gagal memuat onnxruntime/model: ' + e.message)
+  }
+}
+
+async function loadPhoto(file) {
+  const bmp = await createImageBitmap(file)
+  const c = document.createElement('canvas')
+  c.width = W; c.height = H
+  const g = c.getContext('2d', { willReadFrequently: true })
+  // Gotcha: ImageBitmap tidak punya .width/.height di semua browser lama; pakai
+  // bmp.width (standar) dan jatuh ke naturalWidth.
+  const bw = bmp.width || bmp.naturalWidth, bh = bmp.height || bmp.naturalHeight
+  g.drawImage(bmp, 0, 0, bw, bh, 0, 0, W, H)
+  bmp.close()
+  pixels = g.getImageData(0, 0, W, H).data
+  const v = $('view')
+  v.width = W; v.height = H
+  $('view').getContext('2d').putImageData(g.getImageData(0, 0, W, H), 0, 0)
+}
+
+/** HWC RGBA → NCHW float32, RGB, /255, mean/std. Sama dengan eval/mask_to_quad.py. */
+function toTensor(ort) {
+  const w = W, h = H, n = w * h
+  const data = new Float32Array(3 * n)
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    for (let c = 0; c < 3; c++) {
+      data[c * n + i] = (pixels[p + c] / 255 - MEAN[c]) / STD[c]
+    }
+  }
+  return new ort.Tensor('float32', data, [1, 3, h, w])
+}
+
+async function bench() {
+  const ort = await loadOrt()
+  let input = null
+  if (pixels) {
+    input = toTensor(ort)
+  } else {
+    // tensor acak: cukup untuk mengukur waktu, tidak untuk melihat hasil
+    const rnd = new Float32Array(3 * W * H)
+    for (let i = 0; i < rnd.length; i++) rnd[i] = Math.random() * 2 - 1
+    input = new ort.Tensor('float32', rnd, [1, 3, H, W])
+    fail('Tanpa foto — hanya waktu, bukan hasil.')
+  }
+  const feeds = { [session.inputNames[0]]: input }
+
+  for (let i = 0; i < 3; i++) await session.run(feeds)      // pemanasan
+  const ts = []
+  let last = null
+  for (let i = 0; i < 10; i++) {
+    const t0 = performance.now()
+    last = await session.run(feeds)
+    ts.push(performance.now() - t0)
+  }
+  ts.sort((a, b) => a - b)
+  const med = ts[5]
+  row('median inferensi', ms(med) + ' ms', med < 800 ? 'ok' : 'bad')
+  row('min / max', ms(ts[0]) + ' / ' + ms(ts[9]) + ' ms')
+  row('gate < 800 ms', med < 800 ? 'LULUS' : 'GAGAL', med < 800 ? 'ok' : 'bad')
+
+  if (pixels && last) {
+    drawMask(last[session.outputNames[0]].data)
+  }
+}
+
+/** Mask → gambar merah transparan di atas foto, supaya hasilnya bisa dilihat. */
+function drawMask(logits) {
+  const v = $('view')
+  const ctx = v.getContext('2d')
+  const base = ctx.getImageData(0, 0, W, H)
+  for (let i = 0; i < logits.length; i++) {
+    const p = 1 / (1 + Math.exp(-logits[i]))
+    if (p > 0.5) {
+      base.data[i * 4 + 0] = 255
+      base.data[i * 4 + 1] = 40
+      base.data[i * 4 + 2] = 40
+      base.data[i * 4 + 3] = 255
+    }
+  }
+  ctx.putImageData(base, 0, 0)
+}
+
+pick.onchange = async (e) => {
+  const f = e.target.files?.[0]
+  if (f) await loadPhoto(f)
+}
+run.onclick = () => { out.innerHTML = ''; err.textContent = ''; bench().catch((e) => fail(e.message)) }
+
+boot()
+</script>
+</body>
+</html>

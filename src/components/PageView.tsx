@@ -56,40 +56,38 @@ export default function PageView({ page, onChange, onCrop }: Props) {
         </span>      </div>
 
       <div className="shrink-0 border-t-2 border-ink">
-        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-          <div className="flex gap-4 overflow-x-auto">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                onClick={() => onChange({ filter: f.key })}
-                aria-pressed={page.filter === f.key}
-                className={`display inline-flex min-h-11 shrink-0 items-center border-b-2 pb-1 text-[13px] ${
-                  page.filter === f.key ? 'border-ink text-ink' : 'border-transparent text-ink-2'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={() => onChange({ rotation: (page.rotation + 90) % 360 })}
-            aria-label="Putar 90 derajat"
-            className="flex min-h-11 shrink-0 items-center gap-1.5 text-[11px] uppercase text-ink active:text-ink-2"
-          >
-            <Icon name="rotate" size={13} />
-            Putar 90°
-          </button>
+        {/* Filters get the full width; rotation is a secondary action and sits
+            under them, so nothing is cropped on a 320px phone. */}
+        <div className="flex items-center gap-2 overflow-x-auto px-4 py-1">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => onChange({ filter: f.key })}
+              aria-pressed={page.filter === f.key}
+              className={`display inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center border-b-2 px-2 pb-1 text-[13px] ${
+                page.filter === f.key ? 'border-ink text-ink' : 'border-transparent text-ink-2'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
-        {/* Two choices stay here; the third drops to a text link so no row of three outlines appears.
-            Hapus lives once, in the page strip next to Geser. */}
-        <div className="flex items-center justify-between border-t border-hair px-4 py-1.5">
+        <div className="flex items-center justify-between border-t border-hair px-4">
           <button
             onClick={() => onChange({ crop: fullQuad(page.size) })}
             className="link-action gap-1"
           >
             <Icon name="reset" size={11} />
             Reset potong
+          </button>
+          <button
+            onClick={() => onChange({ rotation: (page.rotation + 90) % 360 })}
+            aria-label="Putar 90 derajat"
+            className="link-action gap-1"
+          >
+            <Icon name="rotate" size={11} />
+            Putar 90°
           </button>
         </div>
 

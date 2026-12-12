@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { buildImages, buildPdf, defaultName, download } from '../lib/export'
 import { canShare, shareFiles } from '../lib/share'
+import { useSheet } from '../lib/useSheet'
 import Icon from './Icon'
 import type { Halaman } from '../lib/types'
 
@@ -69,11 +70,17 @@ export default function ExportPanel({ pages, suggested, onRename, onClose }: Pro
   }
 
   const shareable = canShare([new File([], 'a.pdf', { type: 'application/pdf' })])
+  const panelRef = useSheet<HTMLDivElement>(true, onClose)
 
   return (
     <div className="fixed inset-0 z-20 flex items-end bg-ink/45" onClick={onClose}>
       <div
-        className="max-h-full w-full overflow-y-auto border-t-2 border-ink bg-paper pb-5"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ekspor"
+        tabIndex={-1}
+        className="max-h-full w-full overflow-y-auto border-t-2 border-ink bg-paper pb-5 outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-baseline justify-between gap-3 border-l-[3px] border-process px-5 py-3">

@@ -116,7 +116,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
               {String(pageCount + 1).padStart(2, '0')} / {MAX_PAGES}
             </div>
           </div>
-          <span className="num shrink-0 pt-1 text-[9px] uppercase text-ink-2">Kamera belakang</span>
+          <span className="w-[61px] shrink-0" aria-hidden />
         </div>
       </header>
       <div className="h-0.5 shrink-0 bg-ink" />
@@ -194,7 +194,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
 
         <div className="flex items-center justify-between border-t border-hair px-4 py-1.5">
           <span className="text-[10px] text-ink-2">Hasil masuk ke dokumen ini</span>
-          <span className="num text-[11px]">2000 px</span>
+          <span className="num text-[11px] text-ink-2">Resolusi 2000 px</span>
         </div>
       </div>
 

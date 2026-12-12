@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { deleteDoc, getPage, listDocs, putDoc, storageEstimate } from '../lib/db'
+import { deleteDoc, getPage, getPages, listDocs, putDoc, putPage, storageEstimate } from '../lib/db'
 import { renderThumb } from '../lib/render'
 import { createBackup, importBackup } from '../lib/backup'
 import { download } from '../lib/export'
 import { useInstall } from '../lib/install'
+import { useSheet } from '../lib/useSheet'
 import CropMarks from './CropMarks'
 import Icon from './Icon'
-import type { Dokumen } from '../lib/types'
+import type { Dokumen, Halaman } from '../lib/types'
 
 interface Props {
   activeId: string | null
@@ -21,16 +22,25 @@ export default function Library({ activeId, onOpen }: Props) {
   const [draft, setDraft] = useState('')
   // Long press opens the row menu; the tap that ends it must not open the doc.
   const [menu, setMenu] = useState<Dokumen | null>(null)
+  const [q, setQ] = useState('')
+  // Undo window: the Dokumen is deleted at once, but its Halaman stay in memory
+  // so the toast can put them back without a second IndexedDB read.
+  const [undoDoc, setUndoDoc] = useState<Dokumen | null>(null)
+  const undoData = useRef<{ pages: Halaman[]; timer: number } | null>(null)
   const pressTimer = useRef<number | null>(null)
   const longPressed = useRef(false)
   const importRef = useRef<HTMLInputElement>(null)
   const { canInstall, installed, install, hint } = useInstall()
+  const menuRef = useSheet<HTMLDivElement>(!!menu, () => setMenu(null))
 
   const refresh = () => {
     listDocs().then(setDocs)
     storageEstimate().then(setQuota)
   }
   useEffect(refresh, [])
+
+  // Search appears only once the list is long enough that scanning it hurts.
+  const visible = (docs ?? []).filter((d) => !q.trim() || d.name.toLowerCase().includes(q.trim().toLowerCase()))
 
   const onBackup = async () => {
     const blob = await createBackup()
@@ -76,8 +86,30 @@ export default function Library({ activeId, onOpen }: Props) {
   const removeDoc = async (d: Dokumen) => {
     setMenu(null)
     if (!confirm(`Hapus dokumen "${d.name}" beserta semua halamannya?`)) return
+    // Keep the Halaman so Urungkan can restore the Dokumen without a re-import.
+    const pages = await getPages(d)
     await deleteDoc(d.id)
-    setMsg(`Dihapus: ${d.name}`)
+    setUndoDoc(d)
+    setMsg(null)
+    undoData.current = {
+      pages,
+      timer: window.setTimeout(() => {
+        setUndoDoc(null)
+        undoData.current = null
+      }, 8000),
+    }
+    refresh()
+  }
+
+  const undoRemove = async () => {
+    const data = undoData.current
+    if (!undoDoc || !data) return
+    window.clearTimeout(data.timer)
+    for (const p of data.pages) await putPage(p)
+    await putDoc(undoDoc)
+    undoData.current = null
+    setUndoDoc(null)
+    setMsg(`Dipulihkan: ${undoDoc.name}`)
     refresh()
   }
 
@@ -91,7 +123,7 @@ export default function Library({ activeId, onOpen }: Props) {
 
   return (
     <div className="relative flex h-full flex-col">
-      <CropMarks bottom="bottom-[62px]" />
+      <CropMarks bottom="bottom-[96px]" />
 
       <header className="px-5 pt-5">
         <div className="flex items-center justify-between gap-3">
@@ -141,12 +173,37 @@ export default function Library({ activeId, onOpen }: Props) {
       </div>
       <div className="h-0.5 bg-ink" />
 
+      {undoDoc && (
+        <div className="flex items-center justify-between border-b border-hair bg-plate px-5 py-2 text-[12px]">
+          <span className="min-w-0 truncate text-ink-2">Dihapus: {undoDoc.name}</span>
+          <button
+            onClick={() => void undoRemove()}
+            className="link-action shrink-0 gap-1 border-process text-process"
+          >
+            <Icon name="reset" size={11} />
+            Urungkan
+          </button>
+        </div>
+      )}
+
       {msg && (
         <div className="flex items-center justify-between border-b border-hair px-5 py-2 text-[12px]">
           <span className="text-ink-2">{msg}</span>
           <button onClick={() => setMsg(null)} className="px-1 text-ink-2" aria-label="Tutup pesan">
             <Icon name="close" size={12} />
           </button>
+        </div>
+      )}
+
+      {docs && docs.length > 6 && (
+        <div className="border-b border-hair px-5 py-1.5">
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Cari dokumen"
+            aria-label="Cari dokumen"
+            className="w-full bg-transparent text-[13px] outline-none placeholder:text-ink-2"
+          />
         </div>
       )}
 
@@ -158,8 +215,12 @@ export default function Library({ activeId, onOpen }: Props) {
             Belum ada dokumen. Mulai dari Scan baru.
           </p>
         ) : (
-          <ul>
-            {docs.map((d, i) => (
+          <>
+           {visible.length === 0 && (
+            <p className="px-5 py-16 text-center text-[13px] text-ink-2">Tidak ada dokumen bernama “{q}”.</p>
+           )}
+           <ul>
+            {visible.map((d, i) => (
               <li key={d.id}>
                 {renaming === d.id ? (
                   <div className="flex items-center gap-3 border-b border-hair py-2.5 pr-4">
@@ -211,13 +272,13 @@ export default function Library({ activeId, onOpen }: Props) {
                           d.id === activeId ? 'border-process text-process' : 'border-transparent text-ink-2'
                         }`}
                       >
-                        {String(i + 1).padStart(2, '0')}
+                        {String((docs?.indexOf(d) ?? i) + 1).padStart(2, '0')}
                       </span>
                       <DocThumb doc={d} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-medium">{d.name}</span>
                         <span className="num mt-0.5 block text-[10px] uppercase text-ink-2">
-                          {String(d.pages.length).padStart(2, '0')} hal ·{' '}
+                          {d.pages.length === 0 ? 'Kosong' : `${String(d.pages.length).padStart(2, '0')} hal`} ·{' '}
                           {new Date(d.updatedAt).toLocaleString('id-ID', {
                             day: '2-digit',
                             month: 'short',
@@ -239,8 +300,24 @@ export default function Library({ activeId, onOpen }: Props) {
               </li>
             ))}
           </ul>
+          </>
         )}
       </main>
+
+      {/* Install is a one-time action a browser-tab user cannot reach otherwise.
+          It sits in the flow, not floating: a fixed button covered the ⋯ of
+          whichever row happened to be under it. Gone once installed. */}
+      {!installed && (
+        <div className="flex justify-center border-t border-hair px-5 py-1">
+          <button
+            onClick={() => void (canInstall ? install() : setMsg(hint))}
+            className="link-action gap-1"
+          >
+            <Icon name="install" size={12} />
+            Pasang aplikasi
+          </button>
+        </div>
+      )}
 
       <button onClick={() => onOpen('new')} className="bar-action shrink-0 gap-2">
         <Icon name="scan" size={15} />
@@ -251,7 +328,12 @@ export default function Library({ activeId, onOpen }: Props) {
       {menu && (
         <div className="fixed inset-0 z-30 flex items-end bg-ink/45" onClick={() => setMenu(null)}>
           <div
-            className="w-full border-t-2 border-ink bg-paper pb-5"
+            ref={menuRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Opsi ${menu.name}`}
+            tabIndex={-1}
+            className="w-full border-t-2 border-ink bg-paper pb-5 outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-baseline justify-between gap-3 border-l-[3px] border-process px-5 py-3">
@@ -280,61 +362,82 @@ export default function Library({ activeId, onOpen }: Props) {
           </div>
         </div>
       )}
-
-      {/* Install floats: it is the one action a browser-tab user cannot reach
-          any other way, and it disappears once the app is on the home screen. */}
-      {!installed && (
-        <button
-          onClick={() => void (canInstall ? install() : setMsg(hint))}
-          aria-label="Pasang aplikasi"
-          title="Pasang aplikasi"
-          className="absolute bottom-[92px] right-4 z-20 flex h-12 w-12 items-center justify-center border-2 border-ink bg-paper text-ink active:bg-plate"
-        >
-          <Icon name="install" size={20} />
-        </button>
-      )}
     </div>
   )
 }
 
+/** Sized so "10,0 GB" fits a third of a 320px screen; truncating a storage figure read as broken. */
 function Readout({ value, label, className = '' }: { value: string; label: string; className?: string }) {
   return (
     <div className={`min-w-0 ${className}`}>
-      <div className="num truncate whitespace-nowrap text-[22px] font-bold leading-none">{value}</div>
+      <div className="num truncate whitespace-nowrap text-[17px] font-bold leading-none sm:text-[22px]">
+        {value}
+      </div>
       <div className="kicker mt-1">{label}</div>
     </div>
   )
 }
 
-/** First Halaman of a Dokumen, rendered small. Real content, not a grey placeholder. */
+/** First Halaman of a Dokumen, rendered small. Real content, not a grey placeholder.
+ *  Thumbs are cached by the same key the strip uses, and only decoded once the row
+ *  is on screen: the old code warped every Dokumen at full source size on open. */
+const thumbCache = new Map<string, Promise<string>>()
+
 function DocThumb({ doc }: { doc: Dokumen }) {
   const [url, setUrl] = useState<string | null>(null)
+  const [seen, setSeen] = useState(false)
+  const boxRef = useRef<HTMLSpanElement>(null)
   const first = doc.pages[0]
+
   useEffect(() => {
-    if (!first) return
+    const el = boxRef.current
+    if (!el || !first) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setSeen(true)
+      return
+    }
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) {
+        setSeen(true)
+        io.disconnect()
+      }
+    })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [first])
+
+  useEffect(() => {
+    if (!first || !seen) return
     let dead = false
     void (async () => {
       const p = await getPage(first)
       if (!p || dead) return
-      const b = await renderThumb(p, 120)
-      if (dead) return
-      setUrl(URL.createObjectURL(b))
+      const key = `${p.id}|${JSON.stringify(p.crop)}|${p.filter}|${p.rotation}`
+      let cached = thumbCache.get(key)
+      if (!cached) {
+        cached = renderThumb(p, 120).then((b) => URL.createObjectURL(b))
+        thumbCache.set(key, cached)
+      }
+      const u = await cached.catch(() => null)
+      if (u && !dead) setUrl(u)
     })()
     return () => {
       dead = true
     }
-  }, [first])
+  }, [first, seen])
+
   // A Dokumen with no Halaman has nothing to show; an empty frame would read as
-  // a broken image, so it states the count instead.
+  // a broken image, so it states the absence instead. The row's meta line says
+  // "Kosong", so the frame does not repeat a count.
   if (!first) {
     return (
       <span className="num flex h-[52px] w-[40px] shrink-0 items-center justify-center border border-hair text-[9px] text-ink-2">
-        00
+        —
       </span>
     )
   }
   return (
-    <span className="flex h-[52px] w-[40px] shrink-0 items-center justify-center border border-ink bg-paper">
+    <span ref={boxRef} className="flex h-[52px] w-[40px] shrink-0 items-center justify-center border border-ink bg-paper">
       {url ? <img src={url} alt="" className="h-full w-full object-contain" /> : null}
     </span>
   )
