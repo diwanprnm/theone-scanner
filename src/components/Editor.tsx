@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Capture from './Capture'
 import CropEditor from './CropEditor'
 import ExportPanel from './ExportPanel'
@@ -16,6 +16,7 @@ import {
 } from '../lib/db'
 import { dropBitmap } from '../lib/render'
 import { defaultName } from '../lib/export'
+import { newId } from '../lib/source'
 import type { Dokumen, Halaman, Quad } from '../lib/types'
 
 interface Props {
@@ -39,7 +40,7 @@ export default function Editor({ id, onBack }: Props) {
     ;(async () => {
       if (id === 'new') {
         const fresh: Dokumen = {
-          id: crypto.randomUUID(),
+          id: newId(),
           name: defaultName(),
           createdAt: Date.now(),
           updatedAt: Date.now(),
@@ -63,6 +64,10 @@ export default function Editor({ id, onBack }: Props) {
       setDoc(d)
       setPages(ps)
       setActiveId(ps[0]?.id ?? null)
+      // An empty Dokumen has nothing to view and exactly one thing to do with it.
+      // Every route to one (a fresh Dokumen, a restored backup, the Library menu)
+      // means "add pages", so the camera is the whole screen it has to offer.
+      if (ps.length === 0) setMode('capture')
     })()
     return () => {
       dead = true
@@ -115,22 +120,47 @@ export default function Editor({ id, onBack }: Props) {
     void save(doc, next)
   }
 
+  // Undo for a deleted Halaman: the row stays for 8 s so a mis-tap is one tap back.
+  // Deleting the last Halaman removes the Dokumen, so that one has no undo page to
+  // return to and is left to the confirm dialog.
+  const [undoPage, setUndoPage] = useState<{ page: Halaman; index: number } | null>(null)
+  const undoTimer = useRef<number | null>(null)
+
   const remove = async (pageId: string) => {
     if (!doc) return
     // The last Halaman takes its Dokumen with it; say so before it happens.
     const last = pages.length === 1
     const ask = last ? 'Hapus halaman terakhir? Dokumen ini ikut terhapus.' : 'Hapus halaman ini?'
     if (!confirm(ask)) return
+    const index = pages.findIndex((p) => p.id === pageId)
+    const removed = pages[index]
     const next = pages.filter((p) => p.id !== pageId)
     await deletePage(pageId)
     dropBitmap(pageId)
-    setActiveId(next[0]?.id ?? null)
+    setActiveId(next[Math.min(index, next.length - 1)]?.id ?? null)
     if (next.length === 0) {
       await deleteDoc(doc.id)
       onBack()
       return
     }
     await save(doc, next)
+    setUndoPage({ page: removed, index })
+    setToast(null)
+    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current)
+    undoTimer.current = window.setTimeout(() => setUndoPage(null), 8000)
+  }
+
+  const undoRemove = async () => {
+    if (!doc || !undoPage) return
+    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current)
+    const { page, index } = undoPage
+    await putPage(page)
+    const next = [...pages]
+    next.splice(Math.min(index, next.length), 0, page)
+    await save(doc, next)
+    setActiveId(page.id)
+    setUndoPage(null)
+    flash(`Dipulihkan: halaman ${String(index + 1).padStart(2, '0')}`)
   }
 
   // Header and export sheet share this; the Library list renames via putDoc itself.
@@ -195,6 +225,7 @@ export default function Editor({ id, onBack }: Props) {
       <CropEditor
         page={active}
         pageIndex={pages.findIndex((p) => p.id === active.id)}
+        pageCount={pages.length}
         onSave={saveCrop}
         onCancel={() => setMode('view')}
       />
@@ -203,7 +234,7 @@ export default function Editor({ id, onBack }: Props) {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="shrink-0 px-4 pb-2 pt-4">
+      <header className="shrink-0 px-4 pb-2 pt-4 short:pt-2">
         <div className="flex items-center justify-between gap-3">
           <button onClick={onBack} className="link-action inline-flex shrink-0 items-center gap-1">
             <Icon name="left" size={11} />
@@ -241,6 +272,34 @@ export default function Editor({ id, onBack }: Props) {
               {String(pages.findIndex((p) => p.id === activeId) + 1).padStart(2, '0')} /{' '}
               {String(pages.length).padStart(2, '0')}
             </div>
+            {/* Landscape has no vertical room for the page strip; these keep page
+                switching reachable without costing a row. */}
+            {pages.length > 1 && (
+              <div className="mt-0.5 hidden items-center justify-center gap-4 short:flex">
+                <button
+                  aria-label="Halaman sebelumnya"
+                  disabled={pages.findIndex((p) => p.id === activeId) <= 0}
+                  onClick={() => {
+                    const i = pages.findIndex((p) => p.id === activeId)
+                    if (i > 0) setActiveId(pages[i - 1].id)
+                  }}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink-2 active:text-ink disabled:opacity-30"
+                >
+                  <Icon name="left" size={12} />
+                </button>
+                <button
+                  aria-label="Halaman berikutnya"
+                  disabled={pages.findIndex((p) => p.id === activeId) >= pages.length - 1}
+                  onClick={() => {
+                    const i = pages.findIndex((p) => p.id === activeId)
+                    if (i < pages.length - 1) setActiveId(pages[i + 1].id)
+                  }}
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink-2 active:text-ink disabled:opacity-30"
+                >
+                  <Icon name="right" size={12} />
+                </button>
+              </div>
+            )}
           </div>
           <button
             disabled={pages.length === 0}
@@ -256,21 +315,39 @@ export default function Editor({ id, onBack }: Props) {
 
       {/* In the flow, right under the header rule: a floating toast either covered
           the action bar or the page strip, and 2,5 s of layout shift is cheaper. */}
+      {undoPage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex shrink-0 items-center justify-between border-b border-hair bg-plate px-4 py-1 text-[12px]"
+        >
+          <span className="min-w-0 truncate text-ink-2">
+            Halaman {String(undoPage.index + 1).padStart(2, '0')} dihapus
+          </span>
+          <button onClick={() => void undoRemove()} className="link-action shrink-0 gap-1 border-process text-process">
+            <Icon name="reset" size={11} />
+            Urungkan
+          </button>
+        </div>
+      )}
+
       {toast && (
-        <div className="shrink-0 border-b border-hair bg-plate px-4 py-1.5 text-center text-[12px] text-ink">
+        <div role="status" className="shrink-0 border-b border-hair bg-plate px-4 py-1.5 text-center text-[12px] text-ink">
           {toast}
         </div>
       )}
 
       {pages.length > 0 && (
-        <PageStrip
-          pages={pages}
-          activeId={activeId}
-          onSelect={setActiveId}
-          onMove={move}
-          onDelete={(pid) => void remove(pid)}
-          onAdd={() => setMode('capture')}
-        />
+        <div className="shrink-0 short:hidden">
+          <PageStrip
+            pages={pages}
+            activeId={activeId}
+            onSelect={setActiveId}
+            onMove={move}
+            onDelete={(pid) => void remove(pid)}
+            onAdd={() => setMode('capture')}
+          />
+        </div>
       )}
 
       {active ? (

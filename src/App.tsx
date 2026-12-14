@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Library from './components/Library'
 import Editor from './components/Editor'
+import { warmModel } from './lib/detectModel'
 
 type Route = { name: 'library' } | { name: 'doc'; id: string }
 
@@ -13,6 +14,12 @@ export default function App() {
   const [route, setRoute] = useState<Route>(parseHash)
   // The row the accent marks in Library: the record opened most recently.
   const [lastOpened, setLastOpened] = useState<string | null>(null)
+
+  useEffect(() => {
+    // Start the 42 MB model + wasm download now, not on the first shutter tap:
+    // otherwise the very first capture sits behind it with the UI locked.
+    warmModel()
+  }, [])
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash())

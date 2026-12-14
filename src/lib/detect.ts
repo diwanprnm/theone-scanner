@@ -469,7 +469,7 @@ function largest(mask: Uint8Array, seeds: Uint8Array | null, w: number, h: numbe
   return { area: bestArea, pts }
 }
 
-function convexHull(pts: Pt[]): Pt[] {
+export function convexHull(pts: Pt[]): Pt[] {
   if (pts.length < 3) return pts
   const p = [...pts].sort((a, b) => a.x - b.x || a.y - b.y)
   const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
@@ -494,7 +494,7 @@ function convexHull(pts: Pt[]): Pt[] {
  * to either side of that diagonal. Independent of the sheet's rotation, unlike
  * the extremes of x+y and x−y, which collapse to a line past 45°.
  */
-function extremes(hull: Pt[]): Quad | null {
+export function extremes(hull: Pt[]): Quad | null {
   let a = hull[0]
   let b = hull[0]
   let best = -1
@@ -536,7 +536,7 @@ interface Line {
  * corner nearest the top-left. A sheet photographed upside down comes back
  * right side up.
  */
-function order(q: Quad): Quad {
+export function order(q: Quad): Quad {
   const cx = q.reduce((a, p) => a + p.x, 0) / 4
   const cy = q.reduce((a, p) => a + p.y, 0) / 4
   let p = [...q].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx))
@@ -551,7 +551,7 @@ function order(q: Quad): Quad {
 }
 
 /** Snap the four sides to the boundary points, then take their intersections. */
-function refine(q: Quad, pts: Pt[]): Quad | null {
+export function refine(q: Quad, pts: Pt[]): Quad | null {
   const meanSide = q.reduce((a, p, i) => a + Math.hypot(p.x - q[(i + 1) % 4].x, p.y - q[(i + 1) % 4].y), 0) / 4
   const tol = Math.max(2, meanSide * 0.04)
   const lines: Line[] = []
@@ -667,7 +667,7 @@ function otsu(hist: Uint32Array, total: number): number {
 }
 
 /** Push the corners out by `pct` from the centroid, so the cut keeps the paper edge. */
-function grow(q: Quad, w: number, h: number, pct: number): Quad {
+export function grow(q: Quad, w: number, h: number, pct: number): Quad {
   const cx = (q[0].x + q[1].x + q[2].x + q[3].x) / 4
   const cy = (q[0].y + q[1].y + q[2].y + q[3].y) / 4
   const f = 1 + pct / 100

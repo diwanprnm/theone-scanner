@@ -1,4 +1,4 @@
-import { detectQuad } from './detect'
+import { detectSheet } from './detectSheet'
 import { JPEG_QUALITY, MAX_DIM, type Halaman, type Quad, type Size } from './types'
 import { fullQuad } from './warp'
 
@@ -25,9 +25,23 @@ export async function decode(blob: Blob): Promise<ImageBitmap> {
   return createImageBitmap(blob, { imageOrientation: 'from-image' })
 }
 
+/**
+ * A unique id that works off a secure origin.
+ *
+ * `crypto.randomUUID` only exists on HTTPS and localhost. Testing the app from a
+ * phone over `http://192.168.x.x` is a plain insecure origin, so the call throws
+ * and the whole "new document" path dies with it. `crypto.getRandomValues` has no
+ * such restriction, and a 128-bit hex string is all this id needs to be.
+ */
+export function newId(): string {
+  const b = new Uint8Array(16)
+  crypto.getRandomValues(b)
+  return Array.from(b, (v) => v.toString(16).padStart(2, '0')).join('')
+}
+
 export function newHalaman(src: Blob, size: Size, crop: Quad = fullQuad(size)): Halaman {
   return {
-    id: crypto.randomUUID(),
+    id: newId(),
     size,
     src,
     crop,
@@ -48,7 +62,7 @@ export async function halamanFromFile(file: File): Promise<Halaman> {
     const { blob, size } = await normalizeSource(bitmap)
     const small = await decode(blob)
     try {
-      return newHalaman(blob, size, detectQuad(small) ?? fullQuad(size))
+      return newHalaman(blob, size, (await detectSheet(small)) ?? fullQuad(size))
     } finally {
       small.close()
     }

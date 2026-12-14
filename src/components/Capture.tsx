@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { detectQuad } from '../lib/detect'
+import { detectSheet } from '../lib/detectSheet'
 import { decode, halamanFromFile, normalizeSource, newHalaman } from '../lib/source'
 import { fullQuad } from '../lib/warp'
 import { MAX_PAGES, MAX_UPLOAD_BYTES, type Halaman } from '../lib/types'
@@ -20,7 +20,11 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const [live, setLive] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
+  // Camera failure and file failure are different news: the first one only
+  // rewrites the viewfinder's instructions, the second must be shown as a banner
+  // whether or not a camera is present.
+  const [camErr, setCamErr] = useState<string | null>(null)
+  const [fileErr, setFileErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const uploadRef = useRef<HTMLInputElement>(null)
   const osCamRef = useRef<HTMLInputElement>(null)
@@ -41,7 +45,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
         }
         setLive(true)
       })
-      .catch(() => setErr('Kamera tidak tersedia. Pakai Unggah atau Kamera HP.'))
+      .catch(() => setCamErr('Kamera tidak tersedia. Pakai Unggah atau Kamera HP.'))
     return () => {
       cancelled = true
       streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -74,7 +78,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
         // Detect on the downscaled copy so the quad matches the stored source.
         const small = await decode(blob)
         try {
-          await add([newHalaman(blob, size, detectQuad(small) ?? fullQuad(size))])
+          await add([newHalaman(blob, size, (await detectSheet(small)) ?? fullQuad(size))])
         } finally {
           small.close()
         }
@@ -88,18 +92,23 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
 
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return
+    setFileErr(null)
     const ok: Halaman[] = []
+    let rejected: string | null = null
     for (const f of Array.from(files)) {
       if (f.size > MAX_UPLOAD_BYTES) {
-        setErr(`${f.name} lebih dari 20MB, dilewati.`)
+        rejected = `${f.name} lebih dari 20 MB, dilewati.`
         continue
       }
       try {
         ok.push(await halamanFromFile(f))
       } catch {
-        setErr(`${f.name} tidak bisa dibaca.`)
+        rejected = `${f.name} tidak bisa dibaca sebagai gambar.`
       }
     }
+    // Say what was dropped even when the rest went through, and leave it up until
+    // the next upload: a file that vanished without a word reads as a broken app.
+    if (rejected) setFileErr(rejected)
     await add(ok)
   }
 
@@ -146,9 +155,20 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
 
         {/* While live, a failed frame is news. Without a camera the paragraph
             below already says what to do, so a banner would repeat it. */}
-        {err && live && (
+        {camErr && live && (
           <div className="absolute inset-x-4 top-4 border-2 border-ink bg-paper px-3 py-2 text-[12px] text-ink">
-            {err}
+            {camErr}
+          </div>
+        )}
+
+        {/* A rejected file is not the camera's problem: show it either way. */}
+        {fileErr && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-x-4 top-4 border-2 border-ink bg-paper px-3 py-2 text-[12px] text-ink"
+          >
+            {fileErr}
           </div>
         )}
 
@@ -156,7 +176,7 @@ export default function Capture({ onPages, onCancel, pageCount, onExceed }: Prop
             itself points at the two inputs that still work. */}
         {!live && (
           <p className="absolute inset-0 flex items-center justify-center px-10 text-center text-[12px] text-ink-2">
-            {err
+            {camErr
               ? 'Pilih Unggah untuk mengambil gambar dari galeri, atau Kamera HP untuk membuka kamera bawaan.'
               : 'Menyiapkan kamera…'}
           </p>

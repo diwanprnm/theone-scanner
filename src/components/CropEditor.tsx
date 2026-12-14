@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { decode } from '../lib/source'
-import { detectQuad } from '../lib/detect'
+import { detectSheet } from '../lib/detectSheet'
 import { fullQuad, isBadQuad, targetSize } from '../lib/warp'
 import Icon from './Icon'
 import type { Halaman, Pt, Quad } from '../lib/types'
@@ -13,7 +13,7 @@ const PROCESS = '#00727e'
  * Crop: full Tangkapan with four draggable corners drawn over it. A loupe
  * follows the active corner because a finger hides the point being placed.
  */
-export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Props) {
+export default function CropEditor({ page, pageIndex = 0, pageCount = 1, onSave, onCancel }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const [quad, setQuad] = useState<Quad>(page.crop)
@@ -149,15 +149,15 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
   // Detection ran on capture, but a bad guess (dark paper, cluttered desk) should
   // be re-runnable here without rescanning the page.
   const [note, setNote] = useState<string | null>(null)
-  const autoDetect = () => {
+  const autoDetect = async () => {
     const bmp = bitmapRef.current
     if (!bmp) return
-    const q = detectQuad(bmp)
+    const q = await detectSheet(bmp)
     if (q) {
       setQuad(q)
       setNote(null)
     } else {
-      setNote('Tepi kertas tidak terdeteksi')
+      setNote('Tepi kertas tidak terdeteksi. Tarik sudut secara manual.')
     }
   }
 
@@ -170,14 +170,14 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
   return (
     <div className="flex h-full flex-col">
       <header className="shrink-0 px-4 pb-2 pt-4">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <button onClick={cancel} className="link-action shrink-0">
             Batal
           </button>
           <div className="text-center">
             <div className="display text-[18px]">Potong</div>
             <div className="num mt-0.5 text-[10px] text-ink-2">
-              Halaman {String(pageIndex + 1).padStart(2, '0')}
+              Halaman {String(pageIndex + 1).padStart(2, '0')} / {String(pageCount).padStart(2, '0')}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
@@ -252,6 +252,7 @@ export default function CropEditor({ page, pageIndex = 0, onSave, onCancel }: Pr
 interface Props {
   page: Halaman
   pageIndex?: number
+  pageCount?: number
   onSave: (crop: Quad) => void
   onCancel: () => void
 }

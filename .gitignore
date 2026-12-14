@@ -13,3 +13,11 @@ qa/*.jpg
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 graft/
 .claude/
+
+# ONNX assets are generated, not source: 4 MB of weights plus 27 MB of runtime.
+# Rebuild with `npm run vendor:ort` and copy the model from the sibling repo
+# (`model-document-finder/export/model.onnx`). Committing them would put 32 MB
+# in git history and add another copy on every model update; deploying is the
+# job of the build, not of git.
+public/models/
+public/ort/

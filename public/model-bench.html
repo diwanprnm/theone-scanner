@@ -28,6 +28,7 @@
 <p class="note">Muat <code>models/model.onnx</code>, jalankan 3× lalu 10×, dan tampilkan
 median. Butuh foto supaya rezim memorinya realistis; kalau tidak ada, dipakai tensor acak.</p>
 
+<p class="note" id="stat" style="color:#175cd3"></p>
 <input type="file" accept="image/*" id="pick" />
 <button id="run" disabled>Jalankan</button>
 <canvas id="view"></canvas>
@@ -38,13 +39,16 @@ median. Butuh foto supaya rezim memorinya realistis; kalau tidak ada, dipakai te
 const W = 384, H = 512
 const MEAN = [0.485, 0.456, 0.406]
 const STD  = [0.229, 0.224, 0.225]
-// Versi dikunci: ort memuat file .wasm dari CDN yang sama, dan versi ort harus
-// cocok dengan .wasm-nya. Tanpa kunci, rilis baru bisa mematahkan halaman ini.
-const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs'
+// Disajikan app sendiri, bukan CDN: nama file wasm harus cocok dengan yang ada
+// di public/ort/, dan ort.webgpu.min.mjs meminta `asyncify`, bukan `jsep`.
+// Jalankan `npm run vendor:ort` kalau public/ort/ kosong.
+// URL dengan origin, bukan path: Vite dev menolak import yang menunjuk ke
+// public/, dan menghapusnya dari transform. Origin absolut dibiarkan lewat.
+const ORT = new URL('/ort/ort.webgpu.min.mjs', location.origin).href
 
 const loadOrt = async () => {
   const ort = await import(ORT)
-  ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/'
+  ort.env.wasm.wasmPaths = new URL('/ort/', location.origin).href
   ort.env.wasm.numThreads = 1
   return ort
 }
@@ -61,21 +65,50 @@ const fail = (m) => { err.textContent += m + '\n' }
 const ms = (t) => Math.round(t * 10) / 10
 
 let session = null, pixels = null
+const stat = $('stat')
+const step = (m) => { stat.textContent = '⏳ ' + m }
 
 async function boot() {
   try {
+    step('impor onnxruntime dari CDN…')
     const ort = await loadOrt()
+
+    // WebGPU dulu; kalau HP tidak punya/terblokir, jatuh ke wasm. Dicoba
+    // terpisah supaya pesan errornya jelas provider mana yang gagal —
+    // kalau digabung dalam satu array, ort hanya melempar error generik.
     const t0 = performance.now()
-    session = await ort.InferenceSession.create('/models/model.onnx', {
-      executionProviders: ['webgpu', 'wasm'],
-    })
-    row('provider', session.executionProviders?.join(', ') ?? 'webgpu/wasm')
+    let prov = 'webgpu'
+    step('muat model (webgpu)…')
+    try {
+      session = await ort.InferenceSession.create('/models/model.onnx',
+        { executionProviders: ['webgpu'] })
+    } catch (e) {
+      fail('webgpu gagal: ' + e.message)
+      prov = 'wasm'
+      step('muat model (wasm) — unduh ~15 MB, tunggu…')
+      session = await ort.InferenceSession.create('/models/model.onnx',
+        { executionProviders: ['wasm'] })
+    }
+
+    row('provider', prov)
     row('muat model', ms(performance.now() - t0) + ' ms')
+    stat.textContent = '✔ siap — pilih foto lalu Jalankan'
+    stat.style.color = '#067647'
     run.disabled = false
   } catch (e) {
-    fail('Gagal memuat onnxruntime/model: ' + e.message)
+    stat.textContent = '✘ gagal'
+    stat.style.color = '#b42318'
+    fail('Gagal memuat: ' + (e.message || e))
   }
 }
+
+// Kalau 60 detik masih belum siap, beri tahu — jangan biarkan "⏳" selamanya.
+setTimeout(() => {
+  if (!session && stat.textContent.startsWith('⏳')) {
+    stat.textContent = stat.textContent + ' — masih jalan. Unduhan wasm 15 MB bisa lambat di data seluler.'
+    stat.style.color = '#b54708'
+  }
+}, 60000)
 
 async function loadPhoto(file) {
   const bmp = await createImageBitmap(file)
