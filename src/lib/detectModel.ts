@@ -39,6 +39,17 @@ const MODEL_URL = '/models/model.onnx'
  */
 const wasmBase = () => new URL('/ort/', location.origin).href
 
+/**
+ * The asyncify wasm is 27.4 MB, over Cloudflare Pages' 25 MiB per-asset limit,
+ * so it cannot ship from `public/` even gzipped (the limit counts stored bytes).
+ * The glue `.mjs` stays local and small; only the binary is fetched from the
+ * pinned CDN, and only when WebGPU init needs it. Pinned here, next to nothing
+ * else, so a failed CDN fetch is one URL to check. Nothing else in the app
+ * reaches the network.
+ */
+const ORT_VERSION = '1.31.1'
+const WASM_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`
+
 let loading: Promise<ort.InferenceSession> | null = null
 let ready = false
 
@@ -55,7 +66,10 @@ export function modelReady(): boolean {
 function session(): Promise<ort.InferenceSession> {
   if (!loading) {
     loading = (async () => {
-      ort.env.wasm.wasmPaths = wasmBase()
+      ort.env.wasm.wasmPaths = {
+        mjs: wasmBase() + 'ort-wasm-simd-threaded.asyncify.mjs',
+        wasm: WASM_CDN + 'ort-wasm-simd-threaded.asyncify.wasm',
+      }
       // Single thread: the wasm build needs cross-origin isolation for more, and
       // this app is not served with COOP/COEP.
       ort.env.wasm.numThreads = 1

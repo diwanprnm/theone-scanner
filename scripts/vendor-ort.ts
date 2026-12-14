@@ -25,7 +25,9 @@ const FILES = [
   // Exactly what ort.webgpu.min.mjs requests at runtime. It is also the only
   // build carrying the WebGPU backend, so this single pair covers both paths.
   'ort-wasm-simd-threaded.asyncify.mjs',
-  'ort-wasm-simd-threaded.asyncify.wasm',
+  // NOT the .wasm: 27.4 MB, over Cloudflare Pages' 25 MiB per-asset limit. It is
+  // fetched from the CDN by src/lib/detectModel.ts (see WASM_CDN there). Vendoring
+  // it here would make the build look healthy and the deploy fail on upload.
 ]
 
 const root = path.resolve(import.meta.dirname, '..')

@@ -4,25 +4,20 @@ Pemindai dokumen PWA: kamera/unggah → potong perspektif → filter → ekspor 
 
 ```bash
 npm install
-npm run vendor:ort   # unduh runtime ort ke public/ort/ (27 MB, sekali)
 npm run dev          # http://localhost:5173
-npm run build        # dist/ -> Cloudflare Pages
+npm run build        # vendor:ort + tsc + vite -> dist/ -> Cloudflare Pages
 npm run check        # self-check homografi + urutan halaman
 ```
 
-**Aset model tidak di-commit** (`public/models/`, `public/ort/` di `.gitignore`) —
-32 MB yang bisa dibuat ulang. Setelah clone:
-
-```bash
-npm run vendor:ort
-cp ../model-document-finder/export/model.onnx public/models/model.onnx
-```
-
-`predev` belum mengotomatiskan ini karena `vendor:ort` butuh jaringan; kalau aset
-hilang, app tetap jalan tapi auto-crop memakai `detectQuad` klasik saja.
+`npm run build` menjalankan `vendor:ort` dulu, jadi tak ada langkah manual setelah
+clone. Model (`public/models/model.onnx`, 4 MB) di-commit karena Cloudflare tidak
+bisa mencapai repo model; wasm ort (27 MB) tidak, dan `public/ort/` di `.gitignore`.
+Kalau aset ort hilang, app tetap jalan tapi auto-crop memakai `detectQuad` klasik saja.
 
 Deploy: Cloudflare Pages, build command `npm run build`, output `dist`.
-Karena aset tidak ada di git, pipeline deploy harus menjalankan `npm run vendor:ort`
-dan menyalin `model.onnx` sebelum build.
+Wasm ort `asyncify` (27.4 MB) melewati batas 25 MiB per-asset Cloudflare, jadi
+glue `.mjs` dilayani app sendiri dan hanya binary `.wasm` yang diambil dari
+`cdn.jsdelivr.net` (versi dipin di `src/lib/detectModel.ts`). Tanpa jaringan ke CDN,
+WebGPU gagal dan app jatuh ke detektor klasik.
 
 Tidak ada: OCR, sinkron/backend, undo-redo, trash. PC/server tidak bisa share file lewat Web Share — fallback ke unduh.
