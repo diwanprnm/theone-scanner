@@ -46,8 +46,10 @@ const STD  = [0.229, 0.224, 0.225]
 // URL dengan origin, bukan path: Vite dev menolak import yang menunjuk ke
 // public/, dan menghapusnya dari transform. Origin absolut dibiarkan lewat.
 const ORT = new URL('/ort/ort.webgpu.min.mjs', location.origin).href
+// Bucket R2 sendiri, bukan CDN publik: kalau CDN diblokir operator, app diam-diam
+// jatuh ke detektor klasik dan halaman ini satu-satunya cara melihatnya.
 const ORT_WASM_CDN =
-  'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.asyncify.wasm'
+  'https://cdn.theones.id/ort-wasm-simd-threaded.asyncify.wasm'
 
 const loadOrt = async () => {
   const ort = await import(ORT)

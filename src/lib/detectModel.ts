@@ -42,13 +42,16 @@ const wasmBase = () => new URL('/ort/', location.origin).href
 /**
  * The asyncify wasm is 27.4 MB, over Cloudflare Pages' 25 MiB per-asset limit,
  * so it cannot ship from `public/` even gzipped (the limit counts stored bytes).
- * The glue `.mjs` stays local and small; only the binary is fetched from the
- * pinned CDN, and only when WebGPU init needs it. Pinned here, next to nothing
- * else, so a failed CDN fetch is one URL to check. Nothing else in the app
- * reaches the network.
+ * The glue `.mjs` stays local and small; only the binary comes from R2, and only
+ * when WebGPU init needs it. Our own bucket, not a public CDN: a CDN that blocks
+ * this app's users would silently drop it to the classic detector.
+ *
+ * The file is uploaded once by hand (see README). Bumping ort means uploading the
+ * new `ort-wasm-simd-threaded.asyncify.wasm` to the same key: the file name never
+ * changes, so a stale bucket and a fresh bundle would look healthy while running
+ * a mismatched runtime. `npm run vendor:ort` pins the version in one place.
  */
-const ORT_VERSION = '1.31.1'
-const WASM_CDN = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`
+const WASM_CDN = 'https://cdn.theones.id/'
 
 let loading: Promise<ort.InferenceSession> | null = null
 let ready = false
