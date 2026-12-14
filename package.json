@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run vendor:ort && tsc --noEmit && vite build",
     "preview": "vite preview",
     "check": "esbuild scripts/check.ts --bundle --format=esm --platform=node --outfile=scripts/_check.mjs && node scripts/_check.mjs",
     "vendor:ort": "node --experimental-strip-types scripts/vendor-ort.ts",

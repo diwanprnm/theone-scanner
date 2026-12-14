@@ -14,10 +14,15 @@ qa/*.jpg
 graft/
 .claude/
 
-# ONNX assets are generated, not source: 4 MB of weights plus 27 MB of runtime.
-# Rebuild with `npm run vendor:ort` and copy the model from the sibling repo
-# (`model-document-finder/export/model.onnx`). Committing them would put 32 MB
-# in git history and add another copy on every model update; deploying is the
-# job of the build, not of git.
-public/models/
+# ORT runtime is generated, not source: 27 MB of wasm, rebuilt deterministically
+# from the pinned version in scripts/vendor-ort.ts. `npm run build` runs
+# `vendor:ort` first, so a clean clone and a Cloudflare build both produce it.
 public/ort/
+
+# The model weights ARE committed. Cloudflare Pages builds from a clean clone and
+# has no way to reach the sibling model-document-finder repo, so leaving this out
+# would deploy an app that silently falls back to the classic detector. 4 MB is a
+# fair price for "the deployed app actually has the model".
+# Order matters: the negation must come AFTER the wildcard, or it is overridden.
+public/models/*
+!public/models/model.onnx
