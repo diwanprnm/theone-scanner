@@ -16,14 +16,28 @@ export function defaultName(base = 'scan'): string {
 }
 
 /** One PDF, one A4 page per Halaman, image fitted inside with no margin. Orientation follows the image. */
-export async function buildPdf(pages: Halaman[], title: string): Promise<Blob> {
+export interface ExportOptions {
+  /** Called after each Halaman; the sheet turns this into "n / total". */
+  onProgress?: (done: number, total: number) => void
+  /** Checked between Halaman, so a long export can stop without losing the rest. */
+  cancelled?: () => boolean
+}
+
+export class ExportCancelled extends Error {
+  constructor() {
+    super('Ekspor dibatalkan')
+  }
+}
+
+export async function buildPdf(pages: Halaman[], title: string, opts: ExportOptions = {}): Promise<Blob> {
   // Lazy: pdf-lib is ~350KB and only needed on export, so it stays out of the first load.
   const { PDFDocument } = await import('pdf-lib')
   const pdf = await PDFDocument.create()
   pdf.setTitle(title)
   pdf.setCreator('Theonescan')
-  for (const page of pages) {
-    const canvas = await renderPage(page)
+  for (let i = 0; i < pages.length; i++) {
+    if (opts.cancelled?.()) throw new ExportCancelled()
+    const canvas = await renderPage(pages[i])
     const bytes = await toBlob(canvas, 'image/jpeg', 0.92).then((b) => b.arrayBuffer())
     const img = await pdf.embedJpg(bytes)
     const landscape = img.width > img.height
@@ -34,18 +48,26 @@ export async function buildPdf(pages: Halaman[], title: string): Promise<Blob> {
     const w = img.width * s
     const h = img.height * s
     p.drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h })
+    opts.onProgress?.(i + 1, pages.length)
   }
   const out = await pdf.save()
   return new Blob([out as unknown as BlobPart], { type: 'application/pdf' })
 }
 
-export async function buildImages(pages: Halaman[], type: 'image/jpeg' | 'image/png'): Promise<File[]> {
+export async function buildImages(
+  pages: Halaman[],
+  type: 'image/jpeg' | 'image/png',
+  base: string,
+  opts: ExportOptions = {},
+): Promise<File[]> {
   const ext = type === 'image/png' ? 'png' : 'jpg'
   const files: File[] = []
   for (let i = 0; i < pages.length; i++) {
+    if (opts.cancelled?.()) throw new ExportCancelled()
     const canvas = await renderPage(pages[i])
     const blob = await toBlob(canvas, type, type === 'image/jpeg' ? 0.92 : undefined)
-    files.push(new File([blob], `halaman-${i + 1}.${ext}`, { type }))
+    files.push(new File([blob], `${base}-${i + 1}.${ext}`, { type }))
+    opts.onProgress?.(i + 1, pages.length)
   }
   return files
 }

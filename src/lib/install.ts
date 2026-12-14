@@ -53,9 +53,11 @@ export function useInstall() {
   // No event means this browser has no programmatic install: name the path it does have.
   const hint = isIOS
     ? 'Di Safari: tombol Bagikan, lalu Tambah ke Layar Utama.'
-    : /Firefox/.test(ua)
-      ? 'Firefox tidak bisa memasang PWA. Buka di Chrome atau Edge.'
-      : 'Di Chrome/Edge: ikon pasang di bilah alamat, atau menu ⋮ lalu Pasang aplikasi.'
+    : /SamsungBrowser/.test(ua)
+      ? 'Di Samsung Internet: menu ⋮, lalu Tambahkan ke Layar utama.'
+      : /Firefox/.test(ua)
+        ? 'Firefox tidak bisa memasang PWA. Buka di Chrome atau Edge.'
+        : 'Di Chrome/Edge: ikon pasang di bilah alamat, atau menu ⋮ lalu Pasang aplikasi.'
 
   return { canInstall: !!event && !installed, installed, install, hint }
 }

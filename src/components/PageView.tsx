@@ -48,12 +48,10 @@ export default function PageView({ page, onChange, onCrop }: Props) {
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Work area: plate grey, so the paper is the only white surface on screen.
           The trim marks sit on this work area, not on the app chrome. */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-plate p-5">
+      <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-plate p-5 short:p-2">
         <CropMarks />
         <canvas ref={canvasRef} className="h-auto max-h-full w-auto max-w-full border border-ink bg-paper" />
-        <span className="kicker pointer-events-none absolute bottom-4 right-5 z-20 text-ink-2">
-          {busy ? 'Memproses' : px ? `${px.w} × ${px.h} px` : ''}
-        </span>      </div>
+      </div>
 
       <div className="shrink-0 border-t-2 border-ink">
         {/* Filters get the full width; rotation is a secondary action and sits
@@ -81,6 +79,11 @@ export default function PageView({ page, onChange, onCrop }: Props) {
             <Icon name="reset" size={11} />
             Reset potong
           </button>
+          {/* The page size reads here, on paper, not floated over the canvas:
+              over a dark scan it fell to 2,1:1 and lost its digits. */}
+          <span className="num text-[11px] text-ink-2">
+            {busy ? 'Memproses' : px ? `${px.w} × ${px.h} px` : ''}
+          </span>
           <button
             onClick={() => onChange({ rotation: (page.rotation + 90) % 360 })}
             aria-label="Putar 90 derajat"

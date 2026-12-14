@@ -118,7 +118,10 @@ function Frame({
         onClick={onClick}
         aria-label={`Halaman ${index + 1}`}
         aria-current={active ? 'true' : undefined}
-        className={`h-[80px] w-full border-2 bg-paper ${active ? 'border-process' : 'border-transparent'}`}
+        // The strip scrolls sideways; a frame that Tab reaches must come into view,
+        // or frames 3-10 are focusable but invisible on a 320px phone.
+        onFocus={(e) => e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' })}
+        className={`h-[80px] w-full border-2 bg-paper short:h-[52px] ${active ? 'border-process' : 'border-transparent'}`}
       >
         {url ? <img src={url} alt="" className="h-full w-full object-contain" /> : null}
       </button>

@@ -3,6 +3,7 @@ import { deleteDoc, getPage, getPages, listDocs, putDoc, putPage, storageEstimat
 import { renderThumb } from '../lib/render'
 import { createBackup, importBackup } from '../lib/backup'
 import { download } from '../lib/export'
+import { formatSize } from '../lib/format'
 import { useInstall } from '../lib/install'
 import { useSheet } from '../lib/useSheet'
 import CropMarks from './CropMarks'
@@ -58,11 +59,7 @@ export default function Library({ activeId, onOpen }: Props) {
     }
   }
 
-  // Indonesian decimal comma, and a value that never wraps the readout column.
-  const size = (n: number) => {
-    const [v, unit] = n >= 1073741824 ? [n / 1073741824, 'GB'] : [n / 1048576, 'MB']
-    return `${v.toFixed(1).replace('.', ',')} ${unit}`
-  }
+  const size = formatSize
 
   const startRename = (d: Dokumen) => {
     setDraft(d.name)
@@ -174,7 +171,11 @@ export default function Library({ activeId, onOpen }: Props) {
       <div className="h-0.5 bg-ink" />
 
       {undoDoc && (
-        <div className="flex items-center justify-between border-b border-hair bg-plate px-5 py-2 text-[12px]">
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between border-b border-hair bg-plate px-5 py-2 text-[12px]"
+        >
           <span className="min-w-0 truncate text-ink-2">Dihapus: {undoDoc.name}</span>
           <button
             onClick={() => void undoRemove()}
@@ -189,21 +190,27 @@ export default function Library({ activeId, onOpen }: Props) {
       {msg && (
         <div className="flex items-center justify-between border-b border-hair px-5 py-2 text-[12px]">
           <span className="text-ink-2">{msg}</span>
-          <button onClick={() => setMsg(null)} className="px-1 text-ink-2" aria-label="Tutup pesan">
+          <button
+            onClick={() => setMsg(null)}
+            className="flex h-11 w-11 shrink-0 items-center justify-center -mr-2 text-ink-2"
+            aria-label="Tutup pesan"
+          >
             <Icon name="close" size={12} />
           </button>
         </div>
       )}
 
       {docs && docs.length > 6 && (
-        <div className="border-b border-hair px-5 py-1.5">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Cari dokumen"
-            aria-label="Cari dokumen"
-            className="w-full bg-transparent text-[13px] outline-none placeholder:text-ink-2"
-          />
+        <div className="border-b border-hair px-5">
+          <label className="flex min-h-11 items-center">
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari dokumen"
+              aria-label="Cari dokumen"
+              className="w-full bg-transparent text-[13px] outline-none placeholder:text-ink-2"
+            />
+          </label>
         </div>
       )}
 
@@ -338,7 +345,11 @@ export default function Library({ activeId, onOpen }: Props) {
           >
             <div className="flex items-baseline justify-between gap-3 border-l-[3px] border-process px-5 py-3">
               <span className="truncate text-[15px] font-medium">{menu.name}</span>
-              <button onClick={() => setMenu(null)} aria-label="Tutup" className="shrink-0 p-1 text-ink-2">
+              <button
+                onClick={() => setMenu(null)}
+                aria-label="Tutup"
+                className="flex h-11 w-11 shrink-0 items-center justify-center -mr-2 text-ink-2"
+              >
                 <Icon name="close" size={12} />
               </button>
             </div>
